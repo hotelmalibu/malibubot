@@ -133,7 +133,11 @@ export async function ocupacionDelLibro(fechaISO, desdeISO, hastaISO) {
 export function ocupacionEnCache(fechaISO, desdeISO, hastaISO) {
   const clave = claveDe(fechaISO, desdeISO, hastaISO);
   const e = cache.get(clave);
-  if (e) return e.datos;
+  if (e) {
+    // Dato viejo: se entrega igual (instantáneo) pero se refresca por detrás, para que un mes por venir no se quede con el primer valor guardado.
+    if (config.google.ocupacionUrl && Date.now() - e.ts >= TTL_MS) refrescarEnSegundoPlano(clave, { fecha: fechaISO, desde: desdeISO, hasta: hastaISO });
+    return e.datos;
+  }
   if (config.google.ocupacionUrl) {
     refrescarEnSegundoPlano(clave, { fecha: fechaISO, desde: desdeISO, hasta: hastaISO });
   }
@@ -190,6 +194,9 @@ function vistasFijas() {
   const anio = hoy.getUTCFullYear();
   // Los 12 meses del año en curso (se refrescan siempre): los por venir muestran lo reservado a hoy.
   for (let m = 0; m <= 11; m++) vistas.push(mes(anio, m)); // incluye los meses por venir
+  // El AÑO SIGUIENTE también se refresca siempre: ya hay reservas hechas (p. ej. enero de 2027) y antes quedaba con el primer dato
+  // que se guardó (la caché de un año futuro nunca se actualizaba: el panel mostraba 29 noches cuando el Libro tenía 319).
+  for (let m = 0; m <= 11; m++) vistas.push(mes(anio + 1, m));
   // Años anteriores (desde config.hotel.anioInicio, p. ej. 2018): solo se
   // consultan si aún no están en caché (esos libros ya no cambian y la caché
   // persiste en Postgres), para las pestañas por año del seguimiento anual.
